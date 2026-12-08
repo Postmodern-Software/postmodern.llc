@@ -1,0 +1,52 @@
+name: macOS SSH
+
+# Manually start a macOS runner and open an SSH session into it via tmate.
+# Only the GitHub user who triggers the run can connect: tmate authorizes the
+# SSH public keys on their GitHub account (github.com/<user>.keys).
+#
+# Usage: Actions -> macOS SSH -> Run workflow. The connect command appears in
+# the job log (every ~30s). Exit the session, or `touch continue` in the
+# session's working directory, to end the job early.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner image
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-15
+          - macos-14
+          - macos-15-intel
+      minutes:
+        description: Max session length in minutes (job is killed after this)
+        type: number
+        default: 60
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-ssh-${{ github.actor }}
+  cancel-in-progress: false
+
+jobs:
+  ssh:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Runner info
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string
+
+      - name: Open SSH session
+        uses: mxschmitt/action-tmate@v3
+        with:
+          limit-access-to-actor: true
+          detached: false
